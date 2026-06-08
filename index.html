@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Train Ticket Booking Express</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Poppins', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            light: '#4A90E2',
+                            DEFAULT: '#2A4D8E',
+                            dark: '#1e3a70',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        /* Custom Animations & Component Styles */
+        body {
+            background: linear-gradient(135deg, #2A4D8E, #4A90E2);
+            font-family: 'Poppins', sans-serif;
+        }
+
+        /* Screen Transitions */
+        .screen {
+            display: none;
+            opacity: 0;
+            transform: translateX(100%);
+            transition: all 0.3s ease-in-out;
+        }
+        
+        .screen.active {
+            display: flex;
+            opacity: 1;
+            transform: translateX(0);
+            z-index: 10;
+        }
+
+        .screen.slide-out {
+            transform: translateX(-100%);
+            opacity: 0;
+            z-index: 0;
+        }
+
+        .screen.slide-in-reverse {
+            transform: translateX(100%); /* Fix: slide out to the right when going back */
+            opacity: 0;
+            z-index: 0;
+        }
+
+        /* Hide scrollbar for clean UI */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* Seat Layout Styles */
+        .seat {
+            width: 40px;
+            height: 40px;
+            background-color: #E2E8F0;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: #64748B;
+            transition: all 0.2s;
+        }
+        .seat:hover:not(.booked) {
+            background-color: #CBD5E1;
+        }
+        .seat.selected {
+            background-color: #4CAF50;
+            color: white;
+            box-shadow: 0 4px 6px -1px rgba(76, 175, 80, 0.4);
+        }
+        .seat.booked {
+            background-color: #94A3B8;
+            color: #F1F5F9;
+            cursor: not-allowed;
+            opacity: 0.5;
+        }
+
+        /* Responsive Mobile Frame */
+        .mobile-frame {
+            width: 100%;
+            max-width: 390px;
+            height: 100vh;
+            max-height: 844px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5), 0 0 0 12px #0f172a;
+        }
+        @media (max-width: 400px) {
+            .mobile-frame {
+                max-width: 100%;
+                height: 100vh;
+                max-height: none;
+                border-radius: 0;
+                box-shadow: none;
+            }
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-0 sm:p-4 text-slate-800">
+
+    <div class="mobile-frame bg-slate-50 sm:rounded-[40px] overflow-hidden relative">
+        <div class="app-content w-full h-full relative overflow-hidden">
+
+            <div id="splash-screen" class="screen active absolute inset-0 flex-col bg-brand text-white items-center justify-center text-center p-6">
+                <!-- SVG Train Logo -->
+                <div class="w-32 h-32 mb-8 bg-white/10 rounded-full flex items-center justify-center backdrop-blur-sm border border-white/20">
+                    <i class="fas fa-train text-6xl text-white"></i>
+                </div>
+                <h1 class="text-3xl font-bold tracking-wider mb-2">RailXpress</h1>
+                <p class="text-brand-light text-sm mb-12">Your Journey, Simplified.</p>
+                
+                <button class="w-full bg-white text-brand font-semibold py-4 rounded-full shadow-lg hover:bg-gray-100 transition duration-300 mb-6 text-lg" data-target="register-screen">
+                    Get Started
+                </button>
+                
+                <div class="flex flex-col space-y-4 text-sm">
+                    <a href="#" class="text-white opacity-80 hover:opacity-100 transition flex items-center justify-center gap-2" data-target="live-status-screen">
+                        <i class="fas fa-location-crosshairs"></i> Where is my Train?
+                    </a>
+                    <p class="opacity-80">
+                        Already a user? <a href="#" class="font-bold text-white hover:underline" data-target="login-screen">Log In</a>
+                    </p>
+                </div>
+            </div>
+
+            <div id="login-screen" class="screen absolute inset-0 flex-col bg-slate-50">
+                <header class="flex items-center p-5 bg-white shadow-sm z-10 sticky top-0">
+                    <button class="back-btn text-brand text-xl p-2 -ml-2" data-target="splash-screen"><i class="fas fa-chevron-left"></i></button>
+                    <h2 class="flex-grow text-center font-semibold text-lg pr-8">Welcome Back</h2>
+                </header>
+                <div class="flex-grow p-6 overflow-y-auto">
+                    <div class="text-center mb-8 mt-4">
+                        <div class="w-20 h-20 bg-brand text-white rounded-full flex items-center justify-center text-3xl mx-auto mb-4 shadow-md">
+                            <i class="fas fa-user-circle"></i>
+                        </div>
+                        <h3 class="font-bold text-xl text-slate-800">Login to your account</h3>
+                    </div>
+                    
+                    <form class="space-y-5">
+                        <div class="relative">
+                            <i class="fas fa-envelope absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                            <input type="text" id="login-input" placeholder="Email Address or Username" class="w-full pl-12 pr-4 py-4 bg-white border border-slate-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition shadow-sm" value="dinakaran@example.com">
+                        </div>
+                        <div class="relative">
+                            <i class="fas fa-lock absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                            <input type="password" placeholder="Password" class="w-full pl-12 pr-12 py-4 bg-white border border-slate-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition shadow-sm" value="password123">
+                            <i class="fas fa-eye-slash absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 cursor-pointer toggle-password"></i>
+                        </div>
+                        <div class="text-right">
+                            <a href="#" class="text-brand text-sm font-medium">Forgot Password?</a>
+                        </div>
+                        <button type="button" class="w-full bg-brand text-white font-semibold py-4 rounded-full shadow-lg hover:bg-brand-dark transition" data-target="home-screen">Login</button>
+                    </form>
+                    
+                    <div class="mt-8 text-center">
+                        <div class="flex items-center justify-center space-x-4 mb-6">
+                            <div class="h-px bg-slate-300 flex-grow"></div>
+                            <span class="text-slate-500 text-sm">Or continue with</span>
+                            <div class="h-px bg-slate-300 flex-grow"></div>
+                        </div>
+                        <div class="flex justify-center gap-4">
+                            <button class="w-12 h-12 bg-white border border-slate-200 rounded-full flex items-center justify-center text-blue-600 shadow-sm hover:bg-slate-50 transition"><i class="fab fa-google"></i></button>
+                            <button class="w-12 h-12 bg-white border border-slate-200 rounded-full flex items-center justify-center text-slate-800 shadow-sm hover:bg-slate-50 transition"><i class="fab fa-apple"></i></button>
+                            <button class="w-12 h-12 bg-white border border-slate-200 rounded-full flex items-center justify-center text-blue-800 shadow-sm hover:bg-slate-50 transition"><i class="fab fa-facebook-f"></i></button>
+                        </div>
+                        <p class="mt-8 text-sm text-slate-600">Don't have an account? <a href="#" class="text-brand font-bold" data-target="register-screen">Register Now</a></p>
+                    </div>
+                </div>
+            </div>
+
+            <div id="register-screen" class="screen absolute inset-0 flex-col bg-slate-50">
+                <header class="flex items-center p-5 bg-white shadow-sm z-10 sticky top-0">
+                    <button class="back-btn text-brand text-xl p-2 -ml-2" data-target="splash-screen"><i class="fas fa-chevron-left"></i></button>
+                    <h2 class="flex-grow text-center font-semibold text-lg pr-8">Create Account</h2>
+                </header>
+                <div class="flex-grow p-6 overflow-y-auto">
+                    <form class="space-y-4">
+                        <div class="relative">
+                            <i class="fas fa-user absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                            <input type="text" id="register-input" placeholder="Full Name" class="w-full pl-12 pr-4 py-4 bg-white border border-slate-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-brand shadow-sm">
+                        </div>
+                        <div class="relative">
+                            <i class="fas fa-envelope absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                            <input type="email" placeholder="Email Address" class="w-full pl-12 pr-4 py-4 bg-white border border-slate-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-brand shadow-sm">
+                        </div>
+                        <div class="relative">
+                            <i class="fas fa-phone absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                            <input type="tel" placeholder="Phone Number" class="w-full pl-12 pr-4 py-4 bg-white border border-slate-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-brand shadow-sm">
+                        </div>
+                        <div class="relative">
+                            <i class="fas fa-lock absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                            <input type="password" placeholder="Password" class="w-full pl-12 pr-12 py-4 bg-white border border-slate-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-brand shadow-sm">
+                            <i class="fas fa-eye-slash absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 cursor-pointer toggle-password"></i>
+                        </div>
+                        <button type="button" class="w-full bg-brand text-white font-semibold py-4 rounded-full shadow-lg hover:bg-brand-dark transition mt-4" data-target="home-screen">Sign Up</button>
+                    </form>
+                    
+                    <div class="mt-8 text-center">
+                        <p class="text-sm text-slate-600">Already have an account? <a href="#" class="text-brand font-bold" data-target="login-screen">Login</a></p>
+                    </div>
+                </div>
+            </div>
+
+            <div id="home-screen" class="screen absolute inset-0 flex-col bg-slate-50">
+                <header class="bg-brand text-white p-5 rounded-b-3xl shadow-lg z-10 sticky top-0">
+                    <div class="flex justify-between items-center mb-6">
+                        <div class="flex items-center gap-3">
+                            <img src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&h=100&fit=crop" alt="User" class="w-10 h-10 rounded-full border-2 border-white object-cover">
+                            <div>
+                                <p class="text-xs text-brand-light">Good Morning,</p>
+                                <h3 class="font-semibold" id="home-username">Dinakaran</h3>
+                            </div>
+                        </div>
+                        <button class="relative p-2">
+                            <i class="fas fa-bell text-xl"></i>
+                            <span class="absolute top-1 right-2 w-2 h-2 bg-red-500 rounded-full border border-brand"></span>
+                        </button>
+                    </div>
+                    
+                    <div class="bg-white/10 p-1 rounded-full flex justify-between text-sm backdrop-blur-md">
+                        <button class="flex-1 py-2 rounded-full bg-white text-brand font-semibold shadow">One Way</button>
+                        <button class="flex-1 py-2 rounded-full text-white hover:bg-white/20 transition">Round Trip</button>
+                    </div>
+                </header>
+
+                <div class="flex-grow p-5 overflow-y-auto no-scrollbar pb-24">
+                    <!-- Search Card -->
+                    <div class="bg-white rounded-3xl p-5 shadow-xl border border-slate-100 relative mb-8">
+                        <div class="flex flex-col relative">
+                            <!-- From -->
+                            <div class="pb-4 border-b border-dashed border-slate-200">
+                                <span class="text-xs text-slate-400 uppercase font-semibold">From Station</span>
+                                <div class="flex justify-between items-center mt-1">
+                                    <h2 class="text-2xl font-bold text-slate-800" id="from-station-code">MAS</h2>
+                                    <span class="text-sm text-slate-500" id="from-station-name">Chennai Central</span>
+                                </div>
+                            </div>
+                            
+                            <!-- Swap Button -->
+                            <button id="swap-stations" class="absolute right-6 top-1/2 -translate-y-1/2 w-10 h-10 bg-brand text-white rounded-full flex items-center justify-center shadow-lg border-4 border-white hover:rotate-180 transition duration-300 z-10">
+                                <i class="fas fa-exchange-alt rotate-90"></i>
+                            </button>
+
+                            <!-- To -->
+                            <div class="pt-4">
+                                <span class="text-xs text-slate-400 uppercase font-semibold">To Station</span>
+                                <div class="flex justify-between items-center mt-1">
+                                    <h2 class="text-2xl font-bold text-slate-800" id="to-station-code">TVC</h2>
+                                    <span class="text-sm text-slate-500" id="to-station-name">Trivandrum Cntl</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-4 mt-6">
+                            <div class="bg-slate-50 p-3 rounded-2xl border border-slate-100">
+                                <span class="text-xs text-slate-400 block mb-1">Date</span>
+                                <div class="flex items-center gap-2 text-slate-800 font-semibold text-sm">
+                                    <i class="fas fa-calendar text-brand"></i>
+                                    <span>26 May, 2024</span>
+                                </div>
+                            </div>
+                            <div class="bg-slate-50 p-3 rounded-2xl border border-slate-100">
+                                <span class="text-xs text-slate-400 block mb-1">Passenger & Class</span>
+                                <div class="flex items-center gap-2 text-slate-800 font-semibold text-sm">
+                                    <i class="fas fa-user text-brand"></i>
+                                    <span>1 Adult, 2A</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button class="w-full mt-6 bg-brand text-white font-semibold py-4 rounded-2xl shadow-lg hover:bg-brand-dark transition" data-target="select-train-screen">
+                            Search Trains
+                        </button>
+                    </div>
+
+                    <!-- Hot Offers -->
+                    <div class="mb-4 flex justify-between items-end">
+                        <h3 class="font-bold text-lg text-slate-800">Hot Offers</h3>
+                        <a href="#" class="text-sm text-brand font-medium">See all</a>
+                    </div>
+                    <div class="flex gap-4 overflow-x-auto no-scrollbar pb-4 -mx-5 px-5">
+                        <div class="min-w-[200px] bg-gradient-to-br from-orange-400 to-red-500 rounded-2xl p-4 text-white shadow-md flex-shrink-0 relative overflow-hidden">
+                            <i class="fab fa-cc-mastercard absolute -right-4 -bottom-4 text-8xl opacity-20"></i>
+                            <div class="relative z-10">
+                                <span class="bg-white/20 text-xs px-2 py-1 rounded mb-2 inline-block">Bank Offer</span>
+                                <h4 class="font-bold text-lg leading-tight mb-1">Get 25% OFF</h4>
+                                <p class="text-xs opacity-90">With Mastercard debit/credit</p>
+                            </div>
+                        </div>
+                        <div class="min-w-[200px] bg-gradient-to-br from-blue-500 to-cyan-500 rounded-2xl p-4 text-white shadow-md flex-shrink-0 relative overflow-hidden">
+                            <i class="fab fa-cc-visa absolute -right-4 -bottom-4 text-8xl opacity-20"></i>
+                            <div class="relative z-10">
+                                <span class="bg-white/20 text-xs px-2 py-1 rounded mb-2 inline-block">Wallet Offer</span>
+                                <h4 class="font-bold text-lg leading-tight mb-1">Flat ₹150 Cashback</h4>
+                                <p class="text-xs opacity-90">On minimum booking of ₹500</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <nav class="absolute bottom-0 w-full bg-white px-6 py-4 flex justify-between border-t border-slate-100 pb-safe z-20 shadow-[0_-10px_20px_rgba(0,0,0,0.05)] rounded-t-3xl">
+                    <button class="flex flex-col items-center text-brand" data-target="home-screen">
+                        <i class="fas fa-home text-xl mb-1"></i>
+                        <span class="text-[10px] font-semibold">Home</span>
+                    </button>
+                    <button class="flex flex-col items-center text-slate-400 hover:text-brand transition" data-target="select-train-screen">
+                        <i class="fas fa-ticket-alt text-xl mb-1"></i>
+                        <span class="text-[10px] font-medium">Bookings</span>
+                    </button>
+                    <button class="flex flex-col items-center text-slate-400 hover:text-brand transition" data-target="live-status-screen">
+                        <i class="fas fa-location-arrow text-xl mb-1"></i>
+                        <span class="text-[10px] font-medium">Status</span>
+                    </button>
+                    <button class="flex flex-col items-center text-slate-400 hover:text-brand transition">
+                        <i class="fas fa-user-circle text-xl mb-1"></i>
+                        <span class="text-[10px] font-medium">Profile</span>
+                    </button>
+                </nav>
+            </div>
+
+            <div id="live-status-screen" class="screen absolute inset-0 flex-col bg-slate-50">
+                <header class="flex items-center p-5 bg-brand text-white shadow-sm z-10 sticky top-0">
+                    <button class="back-btn text-white text-xl p-2 -ml-2" data-target="splash-screen"><i class="fas fa-chevron-left"></i></button>
+                    <h2 class="flex-grow text-center font-semibold text-lg pr-8">Live Train Status</h2>
+                </header>
+                <div class="flex-grow p-5 overflow-y-auto">
+                    <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 mb-6">
+                        <div class="flex items-center gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                            <i class="fas fa-search text-slate-400"></i>
+                            <input type="text" placeholder="Enter Train Number (e.g. 12623)" value="12623" class="bg-transparent border-none outline-none flex-grow font-semibold text-brand">
+                            <button class="bg-brand text-white px-3 py-1 rounded-lg text-sm font-medium">Track</button>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-2xl shadow-md border border-slate-100 overflow-hidden mb-8">
+                        <div class="p-4 border-b border-slate-100 bg-slate-50">
+                            <div class="flex justify-between items-start mb-2">
+                                <div>
+                                    <h3 class="font-bold text-lg text-slate-800">Trivandrum Mail</h3>
+                                    <p class="text-xs text-slate-500">Train No: 12623 • Runs Daily</p>
+                                </div>
+                                <span class="bg-green-100 text-green-700 text-xs font-bold px-2 py-1 rounded uppercase tracking-wide">On Time</span>
+                            </div>
+                        </div>
+                        
+                        <div class="p-6 relative">
+                            <!-- Timeline line -->
+                            <div class="absolute left-10 top-8 bottom-12 w-0.5 bg-slate-200"></div>
+                            
+                            <!-- Station 1 (Passed) -->
+                            <div class="flex items-start gap-4 mb-8 relative z-10">
+                                <div class="w-12 text-right pt-1">
+                                    <p class="text-sm font-bold text-slate-400">19:45</p>
+                                </div>
+                                <div class="w-4 h-4 rounded-full bg-slate-300 border-4 border-white shadow flex-shrink-0 mt-1.5"></div>
+                                <div>
+                                    <h4 class="font-bold text-slate-400">Chennai Central (MAS)</h4>
+                                    <p class="text-xs text-slate-400">Departed on time</p>
+                                </div>
+                            </div>
+
+                            <!-- Station 2 (Passed) -->
+                            <div class="flex items-start gap-4 mb-8 relative z-10">
+                                <div class="w-12 text-right pt-1">
+                                    <p class="text-sm font-bold text-slate-400">21:10</p>
+                                </div>
+                                <div class="w-4 h-4 rounded-full bg-slate-300 border-4 border-white shadow flex-shrink-0 mt-1.5"></div>
+                                <div>
+                                    <h4 class="font-bold text-slate-400">Katpadi Jn (KPD)</h4>
+                                    <p class="text-xs text-slate-400">Departed on time</p>
+                                </div>
+                            </div>
+
+                            <!-- Current Location (Active) -->
+                            <div class="flex items-start gap-4 mb-8 relative z-10">
+                                <div class="w-12 text-right pt-1">
+                                    <p class="text-sm font-bold text-brand animate-pulse">22:45</p>
+                                </div>
+                                <div class="relative mt-1.5">
+                                    <div class="w-4 h-4 rounded-full bg-brand border-2 border-white relative z-10"></div>
+                                    <div class="absolute top-0 left-0 w-4 h-4 rounded-full bg-brand animate-ping"></div>
+                                    <div class="absolute -left-1.5 -top-6 text-brand text-xl"><i class="fas fa-train"></i></div>
+                                </div>
+                                <div>
+                                    <h4 class="font-bold text-brand">Salem Jn (SA)</h4>
+                                    <p class="text-xs font-medium text-slate-600 mt-1 bg-blue-50 inline-block px-2 py-1 rounded">Arriving shortly • Platform 2</p>
+                                </div>
+                            </div>
+
+                            <!-- Station 4 (Upcoming) -->
+                            <div class="flex items-start gap-4 relative z-10">
+                                <div class="w-12 text-right pt-1">
+                                    <p class="text-sm font-bold text-slate-800">00:15</p>
+                                </div>
+                                <div class="w-4 h-4 rounded-full bg-white border-2 border-slate-300 flex-shrink-0 mt-1.5"></div>
+                                <div>
+                                    <h4 class="font-bold text-slate-800">Coimbatore Jn (CBE)</h4>
+                                    <p class="text-xs text-slate-500">Expected 00:15</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="select-train-screen" class="screen absolute inset-0 flex-col bg-slate-50">
+                <header class="flex items-center p-5 bg-brand text-white shadow-md z-10 sticky top-0">
+                    <button class="back-btn text-white text-xl p-2 -ml-2" data-target="home-screen"><i class="fas fa-chevron-left"></i></button>
+                    <div class="flex-grow text-center pr-8">
+                        <h2 class="font-bold text-lg">Chennai to Kerala</h2>
+                        <p class="text-xs text-brand-light font-medium">26 May • 1 Adult • All Classes</p>
+                    </div>
+                </header>
+
+                <!-- Filter Bar -->
+                <div class="bg-white px-5 py-3 border-b border-slate-200 flex gap-3 overflow-x-auto no-scrollbar shadow-sm">
+                    <button class="whitespace-nowrap px-4 py-1.5 bg-brand text-white text-xs font-semibold rounded-full">General Quota</button>
+                    <button class="whitespace-nowrap px-4 py-1.5 border border-slate-300 text-slate-600 text-xs font-medium rounded-full">AC Classes</button>
+                    <button class="whitespace-nowrap px-4 py-1.5 border border-slate-300 text-slate-600 text-xs font-medium rounded-full">Non-AC</button>
+                </div>
+
+                <div class="flex-grow p-4 overflow-y-auto pb-6 space-y-4">
+                    <!-- Train 1 -->
+                    <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 cursor-pointer hover:shadow-md transition train-item" data-target="train-details-screen">
+                        <div class="flex justify-between items-start border-b border-slate-100 pb-3 mb-3">
+                            <div>
+                                <h3 class="font-bold text-slate-800 text-lg">Trivandrum Mail</h3>
+                                <p class="text-xs text-slate-500">Train No: 12623</p>
+                            </div>
+                            <div class="text-right">
+                                <span class="text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded font-semibold">Available</span>
+                            </div>
+                        </div>
+                        
+                        <div class="flex justify-between items-center mb-4">
+                            <div class="text-center">
+                                <span class="block font-bold text-xl text-slate-800">19:45</span>
+                                <span class="text-xs font-medium text-slate-500">MAS</span>
+                            </div>
+                            
+                            <div class="flex flex-col items-center flex-grow px-4">
+                                <span class="text-[10px] text-slate-400 font-semibold">15h 10m</span>
+                                <div class="w-full h-px bg-slate-300 relative my-2">
+                                    <div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-white px-2 text-brand">
+                                        <i class="fas fa-train"></i>
+                                    </div>
+                                    <div class="w-2 h-2 rounded-full border-2 border-brand bg-white absolute -left-1 -top-1"></div>
+                                    <div class="w-2 h-2 rounded-full border-2 border-brand bg-white absolute -right-1 -top-1"></div>
+                                </div>
+                            </div>
+                            
+                            <div class="text-center">
+                                <span class="block font-bold text-xl text-slate-800">10:55</span>
+                                <span class="text-xs font-medium text-slate-500">TVC</span>
+                            </div>
+                        </div>
+
+                        <div class="flex gap-2 overflow-x-auto no-scrollbar">
+                            <div class="border border-slate-200 rounded-xl p-2 min-w-[80px] bg-slate-50 hover:border-brand transition">
+                                <div class="text-xs text-slate-500 font-medium mb-1">SL</div>
+                                <div class="font-bold text-slate-800">₹450</div>
+                                <div class="text-[10px] text-green-600 font-semibold mt-1">AVL 120</div>
+                            </div>
+                            <div class="border border-brand bg-blue-50 rounded-xl p-2 min-w-[80px] shadow-[0_0_0_1px_#2A4D8E]">
+                                <div class="text-xs text-brand font-bold mb-1">3A</div>
+                                <div class="font-bold text-brand">₹1,180</div>
+                                <div class="text-[10px] text-green-600 font-semibold mt-1">AVL 45</div>
+                            </div>
+                            <div class="border border-slate-200 rounded-xl p-2 min-w-[80px] bg-slate-50 hover:border-brand transition">
+                                <div class="text-xs text-slate-500 font-medium mb-1">2A</div>
+                                <div class="font-bold text-slate-800">₹1,650</div>
+                                <div class="text-[10px] text-orange-500 font-semibold mt-1">RAC 12</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Train 2 -->
+                    <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 cursor-pointer hover:shadow-md transition train-item" data-target="train-details-screen">
+                        <div class="flex justify-between items-start border-b border-slate-100 pb-3 mb-3">
+                            <div>
+                                <h3 class="font-bold text-slate-800 text-lg">Kerala Express</h3>
+                                <p class="text-xs text-slate-500">Train No: 12626</p>
+                            </div>
+                            <div class="text-right">
+                                <span class="text-xs bg-red-100 text-red-600 px-2 py-0.5 rounded font-semibold">Waitlist</span>
+                            </div>
+                        </div>
+                        
+                        <div class="flex justify-between items-center mb-4">
+                            <div class="text-center">
+                                <span class="block font-bold text-xl text-slate-800">20:10</span>
+                                <span class="text-xs font-medium text-slate-500">MAS</span>
+                            </div>
+                            
+                            <div class="flex flex-col items-center flex-grow px-4">
+                                <span class="text-[10px] text-slate-400 font-semibold">14h 20m</span>
+                                <div class="w-full h-px bg-slate-300 relative my-2">
+                                    <div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-white px-2 text-slate-400">
+                                        <i class="fas fa-train"></i>
+                                    </div>
+                                    <div class="w-2 h-2 rounded-full border-2 border-slate-400 bg-white absolute -left-1 -top-1"></div>
+                                    <div class="w-2 h-2 rounded-full border-2 border-slate-400 bg-white absolute -right-1 -top-1"></div>
+                                </div>
+                            </div>
+                            
+                            <div class="text-center">
+                                <span class="block font-bold text-xl text-slate-800">10:30</span>
+                                <span class="text-xs font-medium text-slate-500">TVC</span>
+                            </div>
+                        </div>
+
+                        <div class="flex gap-2 overflow-x-auto no-scrollbar">
+                            <div class="border border-slate-200 rounded-xl p-2 min-w-[80px] bg-slate-50">
+                                <div class="text-xs text-slate-500 font-medium mb-1">SL</div>
+                                <div class="font-bold text-slate-800">₹465</div>
+                                <div class="text-[10px] text-red-500 font-semibold mt-1">WL 45</div>
+                            </div>
+                            <div class="border border-slate-200 rounded-xl p-2 min-w-[80px] bg-slate-50">
+                                <div class="text-xs text-slate-500 font-medium mb-1">3A</div>
+                                <div class="font-bold text-slate-800">₹1,210</div>
+                                <div class="text-[10px] text-red-500 font-semibold mt-1">WL 12</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="train-details-screen" class="screen absolute inset-0 flex-col bg-slate-50">
+                <header class="flex items-center p-5 bg-white shadow-sm z-10 sticky top-0">
+                    <button class="back-btn text-brand text-xl p-2 -ml-2" data-target="select-train-screen"><i class="fas fa-chevron-left"></i></button>
+                    <h2 class="flex-grow text-center font-semibold text-lg pr-8">Review Booking</h2>
+                </header>
+                
+                <div class="flex-grow p-4 overflow-y-auto">
+                    <!-- Ticket Summary Card -->
+                    <div class="bg-brand text-white rounded-2xl p-5 mb-5 shadow-lg relative overflow-hidden">
+                        <i class="fas fa-train absolute -right-6 -top-6 text-9xl opacity-10"></i>
+                        <div class="relative z-10">
+                            <div class="flex justify-between items-center mb-4">
+                                <h3 class="font-bold text-xl">Trivandrum Mail</h3>
+                                <span class="bg-white/20 px-2 py-1 rounded text-xs font-bold">12623</span>
+                            </div>
+                            
+                            <div class="flex justify-between items-center mb-6">
+                                <div>
+                                    <p class="text-2xl font-bold">19:45</p>
+                                    <p class="text-sm opacity-80">26 May, Sun</p>
+                                    <p class="text-xs font-medium mt-1">Chennai (MAS)</p>
+                                </div>
+                                <div class="flex flex-col items-center px-4">
+                                    <i class="fas fa-arrow-right text-brand-light text-xl mb-1"></i>
+                                    <span class="text-[10px] bg-white/20 rounded-full px-2 py-0.5">15h 10m</span>
+                                </div>
+                                <div class="text-right">
+                                    <p class="text-2xl font-bold">10:55</p>
+                                    <p class="text-sm opacity-80">27 May, Mon</p>
+                                    <p class="text-xs font-medium mt-1">Trivandrum (TVC)</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <h4 class="font-bold text-slate-800 mb-3 ml-1">Passenger Details</h4>
+                    <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-100 mb-5">
+                        <div class="flex items-center gap-3">
+                            <div id="details-user-initial" class="w-10 h-10 bg-blue-100 text-brand rounded-full flex items-center justify-center font-bold text-lg">
+                                D
+                            </div>
+                            <div class="flex-grow">
+                                <p class="font-bold text-slate-800" id="details-username">Dinakaran</p>
+                                <p class="text-xs text-slate-500">22 yrs, Male | Preference: Lower</p>
+                            </div>
+                            <button class="text-brand text-sm font-semibold"><i class="fas fa-edit"></i> Edit</button>
+                        </div>
+                        <div class="mt-4 pt-4 border-t border-slate-100 flex items-center text-brand text-sm font-medium">
+                            <i class="fas fa-plus-circle mr-2"></i> Add Passenger
+                        </div>
+                    </div>
+
+                    <h4 class="font-bold text-slate-800 mb-3 ml-1">Class & Quota</h4>
+                    <div class="grid grid-cols-2 gap-3 mb-6">
+                        <div class="bg-white p-3 rounded-xl border border-slate-100 shadow-sm flex items-center gap-3">
+                            <div class="bg-blue-50 p-2 rounded-lg text-brand"><i class="fas fa-couch"></i></div>
+                            <div>
+                                <p class="text-[10px] text-slate-400 uppercase font-bold">Class</p>
+                                <p class="font-semibold text-slate-800 text-sm">3 Tier AC (3A)</p>
+                            </div>
+                        </div>
+                        <div class="bg-white p-3 rounded-xl border border-slate-100 shadow-sm flex items-center gap-3">
+                            <div class="bg-blue-50 p-2 rounded-lg text-brand"><i class="fas fa-ticket-alt"></i></div>
+                            <div>
+                                <p class="text-[10px] text-slate-400 uppercase font-bold">Quota</p>
+                                <p class="font-semibold text-slate-800 text-sm">General</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bottom action bar -->
+                <div class="bg-white p-4 border-t border-slate-100 flex items-center justify-between shadow-[0_-5px_15px_rgba(0,0,0,0.05)] z-20">
+                    <div>
+                        <p class="text-xs text-slate-500 font-medium">Total Fare</p>
+                        <p class="text-2xl font-bold text-brand">₹ 1,180</p>
+                    </div>
+                    <button class="bg-brand text-white px-8 py-3 rounded-xl font-bold shadow-lg hover:bg-brand-dark transition" data-target="seat-selection-screen">
+                        Select Seat
+                    </button>
+                </div>
+            </div>
+
+            <div id="seat-selection-screen" class="screen absolute inset-0 flex-col bg-slate-50">
+                <header class="flex items-center p-5 bg-white shadow-sm z-10 sticky top-0 border-b border-slate-100">
+                    <button class="back-btn text-brand text-xl p-2 -ml-2" data-target="train-details-screen"><i class="fas fa-chevron-left"></i></button>
+                    <div class="flex-grow text-center">
+                        <h2 class="font-bold text-lg text-slate-800">Select Seat</h2>
+                        <p class="text-xs text-slate-500">Coach B1 • 3 Tier AC</p>
+                    </div>
+                    <div class="w-8"></div> <!-- Spacer for centering -->
+                </header>
+
+                <div class="flex-grow overflow-y-auto bg-slate-100 p-4 relative">
+                    <!-- Legend -->
+                    <div class="flex justify-center gap-6 mb-6 bg-white p-3 rounded-xl shadow-sm">
+                        <div class="flex items-center gap-2"><div class="w-4 h-4 bg-slate-200 rounded"></div><span class="text-xs font-medium">Available</span></div>
+                        <div class="flex items-center gap-2"><div class="w-4 h-4 bg-[#4CAF50] rounded"></div><span class="text-xs font-medium">Selected</span></div>
+                        <div class="flex items-center gap-2"><div class="w-4 h-4 bg-slate-400 rounded opacity-50"></div><span class="text-xs font-medium">Booked</span></div>
+                    </div>
+
+                    <!-- Train Coach Layout Container -->
+                    <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200 max-w-[300px] mx-auto relative mb-24">
+                        <!-- Path indicator -->
+                        <div class="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-10 bg-slate-50 border-x border-dashed border-slate-200 flex flex-col items-center justify-center text-slate-300">
+                            <i class="fas fa-arrow-up mb-4"></i> Walkway <i class="fas fa-arrow-down mt-4"></i>
+                        </div>
+
+                        <!-- Seats Grid Generation via HTML -->
+                        <div class="flex flex-col gap-6 relative z-10">
+                            <!-- Compartment 1 -->
+                            <div class="flex justify-between w-full">
+                                <div class="flex flex-col gap-1 border-r-2 border-slate-300 pr-2">
+                                    <div class="seat booked">1 L</div>
+                                    <div class="seat booked">2 M</div>
+                                    <div class="seat selectable">3 U</div>
+                                </div>
+                                <div class="flex flex-col justify-end gap-1 border-l-2 border-slate-300 pl-2">
+                                    <div class="seat selectable">4 SL</div>
+                                    <div class="seat selectable">5 SU</div>
+                                </div>
+                            </div>
+                            <!-- Compartment 2 -->
+                            <div class="flex justify-between w-full">
+                                <div class="flex flex-col gap-1 border-r-2 border-slate-300 pr-2">
+                                    <div class="seat selectable">6 L</div>
+                                    <div class="seat selectable">7 M</div>
+                                    <div class="seat booked">8 U</div>
+                                </div>
+                                <div class="flex flex-col justify-end gap-1 border-l-2 border-slate-300 pl-2">
+                                    <div class="seat booked">9 SL</div>
+                                    <div class="seat booked">10 SU</div>
+                                </div>
+                            </div>
+                             <!-- Compartment 3 -->
+                            <div class="flex justify-between w-full">
+                                <div class="flex flex-col gap-1 border-r-2 border-slate-300 pr-2">
+                                    <div class="seat selectable" id="target-seat">11 L</div>
+                                    <div class="seat selectable">12 M</div>
+                                    <div class="seat selectable">13 U</div>
+                                </div>
+                                <div class="flex flex-col justify-end gap-1 border-l-2 border-slate-300 pl-2">
+                                    <div class="seat selectable">14 SL</div>
+                                    <div class="seat booked">15 SU</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bottom Action Bar -->
+                <div class="absolute bottom-0 w-full bg-white p-4 border-t border-slate-100 shadow-[0_-10px_20px_rgba(0,0,0,0.05)] rounded-t-2xl z-20 transition-transform duration-300 translate-y-0">
+                    <div class="flex justify-between items-center mb-3">
+                        <span class="text-sm font-semibold text-slate-600">Selected: <span id="selected-seat-label" class="text-brand font-bold">None</span></span>
+                        <span class="text-xl font-bold text-brand" id="live-price">₹ 0</span>
+                    </div>
+                    <button id="proceed-payment-btn" class="w-full bg-slate-300 text-slate-500 py-3 rounded-xl font-bold cursor-not-allowed transition duration-300" data-target="payment-screen" disabled>
+                        Proceed to Payment
+                    </button>
+                </div>
+            </div>
+
+            <div id="payment-screen" class="screen absolute inset-0 flex-col bg-slate-50">
+                <header class="flex items-center p-5 bg-brand text-white shadow-sm z-10 sticky top-0">
+                    <button class="back-btn text-white text-xl p-2 -ml-2" data-target="seat-selection-screen"><i class="fas fa-chevron-left"></i></button>
+                    <h2 class="flex-grow text-center font-semibold text-lg pr-8">Payment</h2>
+                </header>
+                
+                <div class="flex-grow p-4 overflow-y-auto">
+                    <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-100 mb-6 flex justify-between items-center">
+                        <span class="text-slate-600 font-medium">Amount to pay</span>
+                        <span class="text-2xl font-bold text-brand">₹ 1,180</span>
+                    </div>
+
+                    <h3 class="font-bold text-slate-800 mb-4 ml-1">Payment Methods</h3>
+                    
+                    <div class="space-y-3">
+                        <!-- UPI Option -->
+                        <label class="block bg-white p-4 rounded-xl border-2 border-brand shadow-sm cursor-pointer relative overflow-hidden">
+                            <input type="radio" name="payment" class="hidden" checked>
+                            <div class="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full border-2 border-brand flex items-center justify-center">
+                                <div class="w-2.5 h-2.5 bg-brand rounded-full"></div>
+                            </div>
+                            <div class="flex items-center gap-4">
+                                <div class="w-10 h-10 bg-slate-50 rounded bg-center bg-contain bg-no-repeat flex items-center justify-center">
+                                    <i class="fas fa-qrcode text-brand text-xl"></i>
+                                </div>
+                                <div>
+                                    <p class="font-bold text-slate-800">UPI / QR Code</p>
+                                    <p class="text-xs text-slate-500">Google Pay, PhonePe, Paytm</p>
+                                </div>
+                            </div>
+                        </label>
+
+                        <!-- Card Option -->
+                        <label class="block bg-white p-4 rounded-xl border border-slate-200 shadow-sm cursor-pointer hover:border-slate-300 transition relative overflow-hidden">
+                            <input type="radio" name="payment" class="hidden">
+                            <div class="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full border-2 border-slate-300 flex items-center justify-center"></div>
+                            <div class="flex items-center gap-4">
+                                <div class="w-10 h-10 bg-slate-50 rounded flex items-center justify-center">
+                                    <i class="fas fa-credit-card text-slate-600 text-xl"></i>
+                                </div>
+                                <div>
+                                    <p class="font-bold text-slate-800">Credit / Debit Card</p>
+                                    <p class="text-xs text-slate-500">Visa, Mastercard, RuPay</p>
+                                </div>
+                            </div>
+                        </label>
+                        
+                        <!-- Net Banking -->
+                        <label class="block bg-white p-4 rounded-xl border border-slate-200 shadow-sm cursor-pointer hover:border-slate-300 transition relative overflow-hidden">
+                            <input type="radio" name="payment" class="hidden">
+                            <div class="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full border-2 border-slate-300 flex items-center justify-center"></div>
+                            <div class="flex items-center gap-4">
+                                <div class="w-10 h-10 bg-slate-50 rounded flex items-center justify-center">
+                                    <i class="fas fa-building-columns text-slate-600 text-xl"></i>
+                                </div>
+                                <div>
+                                    <p class="font-bold text-slate-800">Net Banking</p>
+                                    <p class="text-xs text-slate-500">All major banks supported</p>
+                                </div>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="p-4 bg-white border-t border-slate-100 z-20">
+                    <button class="w-full bg-[#4CAF50] text-white font-bold py-4 rounded-xl shadow-lg hover:bg-green-600 transition duration-300 flex justify-center items-center gap-2" data-target="e-ticket-screen" onclick="simulatePayment(this)">
+                        <span>Pay ₹ 1,180 securely</span>
+                        <i class="fas fa-lock text-sm"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div id="e-ticket-screen" class="screen absolute inset-0 flex-col bg-brand">
+                <header class="flex items-center p-5 text-white z-10 sticky top-0 relative">
+                    <button class="back-btn text-white text-xl p-2 -ml-2" data-target="home-screen"><i class="fas fa-home"></i></button>
+                    <h2 class="flex-grow text-center font-bold text-lg pr-8 tracking-wide">E-Ticket</h2>
+                    
+                    <!-- Celebration Confetti (CSS Only illusion via position) -->
+                    <div class="absolute top-12 left-1/2 -translate-x-1/2 w-full flex justify-center opacity-50 pointer-events-none">
+                        <i class="fas fa-star text-yellow-300 text-2xl mx-4 animate-bounce"></i>
+                        <i class="fas fa-check-circle text-green-300 text-3xl mx-4"></i>
+                        <i class="fas fa-star text-yellow-300 text-2xl mx-4 animate-bounce" style="animation-delay: 0.2s"></i>
+                    </div>
+                </header>
+
+                <div class="flex-grow p-5 pb-8 overflow-y-auto flex flex-col items-center">
+                    <p class="text-white mb-6 font-medium text-sm bg-white/20 px-4 py-1.5 rounded-full"><i class="fas fa-check mr-2"></i>Booking Confirmed</p>
+                    
+                    <!-- Ticket Card -->
+                    <div class="bg-white rounded-[24px] w-full max-w-sm shadow-2xl relative overflow-hidden flex flex-col">
+                        <!-- Top Notch effect -->
+                        <div class="absolute left-1/2 -top-3 -translate-x-1/2 w-6 h-6 bg-brand rounded-full"></div>
+                        
+                        <div class="p-6 border-b-2 border-dashed border-slate-200">
+                            <div class="flex justify-between items-start mb-6">
+                                <div>
+                                    <h3 class="font-bold text-slate-800 text-lg uppercase tracking-wide">Trivandrum Mail</h3>
+                                    <p class="text-sm font-bold text-brand bg-blue-50 inline-block px-2 py-0.5 rounded mt-1">12623</p>
+                                </div>
+                                <div class="text-right">
+                                    <span class="text-xs text-slate-500 uppercase font-bold block">PNR No.</span>
+                                    <span class="font-mono font-bold text-slate-800 text-lg">8473920194</span>
+                                </div>
+                            </div>
+                            
+                            <div class="flex justify-between items-center">
+                                <div class="w-1/3">
+                                    <span class="text-[10px] text-slate-400 font-bold uppercase block mb-1">From</span>
+                                    <h2 class="text-2xl font-black text-brand">MAS</h2>
+                                    <p class="text-[10px] font-semibold text-slate-500">19:45 • 26 May</p>
+                                </div>
+                                <div class="w-1/3 flex flex-col items-center relative">
+                                    <i class="fas fa-train text-slate-300 text-2xl z-10 bg-white px-2"></i>
+                                    <div class="w-full h-0.5 border-t-2 border-dashed border-slate-200 absolute top-1/2 -translate-y-1/2"></div>
+                                </div>
+                                <div class="w-1/3 text-right">
+                                    <span class="text-[10px] text-slate-400 font-bold uppercase block mb-1">To</span>
+                                    <h2 class="text-2xl font-black text-brand">TVC</h2>
+                                    <p class="text-[10px] font-semibold text-slate-500">10:55 • 27 May</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Ticket Body -->
+                        <div class="p-6 relative bg-slate-50/50 flex-grow">
+                            <!-- Side notches -->
+                            <div class="absolute -left-4 -top-4 w-8 h-8 bg-brand rounded-full"></div>
+                            <div class="absolute -right-4 -top-4 w-8 h-8 bg-brand rounded-full"></div>
+
+                            <div class="grid grid-cols-3 gap-4 mb-6">
+                                <div>
+                                    <span class="text-[10px] text-slate-400 uppercase font-bold block mb-1">Class</span>
+                                    <span class="font-bold text-slate-800">3A</span>
+                                </div>
+                                <div>
+                                    <span class="text-[10px] text-slate-400 uppercase font-bold block mb-1">Coach</span>
+                                    <span class="font-bold text-slate-800">B1</span>
+                                </div>
+                                <div>
+                                    <span class="text-[10px] text-slate-400 uppercase font-bold block mb-1">Seat/Berth</span>
+                                    <span class="font-bold text-slate-800" id="final-seat-label">11 L</span>
+                                </div>
+                            </div>
+
+                            <div class="flex items-center gap-3 bg-white p-3 rounded-xl border border-slate-100 shadow-sm mb-6">
+                                <div id="ticket-user-initial" class="w-10 h-10 bg-brand text-white rounded-full flex items-center justify-center font-bold text-lg">D</div>
+                                <div>
+                                    <p class="font-bold text-slate-800 text-sm" id="ticket-username">Dinakaran</p>
+                                    <p class="text-[10px] font-medium text-slate-500 uppercase tracking-wider">Confirmed (CNF)</p>
+                                </div>
+                            </div>
+
+                            <!-- QR Code generated via API -->
+                            <div class="flex justify-center mb-2">
+                                <div class="p-2 bg-white rounded-xl shadow-sm border border-slate-100 inline-block">
+                                    <img src="https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=PNR8473920194_Dinakaran_12623" alt="Ticket QR Code" class="w-24 h-24">
+                                </div>
+                            </div>
+                            <p class="text-center text-[10px] text-slate-400 font-semibold">Scan for valid verification</p>
+                        </div>
+                    </div>
+                    
+                    <button class="mt-8 bg-white/20 border border-white/40 backdrop-blur text-white px-8 py-3 rounded-full font-bold shadow flex items-center gap-2 hover:bg-white/30 transition">
+                        <i class="fas fa-download"></i> Download Ticket
+                    </button>
+                </div>
+            </div>
+
+        </div> <!-- .app-content -->
+    </div> <!-- .mobile-frame -->
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const screens = document.querySelectorAll('.screen');
+            const navigationButtons = document.querySelectorAll('[data-target]');
+            let currentScreenId = 'splash-screen';
+            let screenHistory = ['splash-screen']; // Stack for tracking history
+
+            // Screen Navigation Function
+            function showScreen(targetScreenId, isBack = false) {
+                const targetScreen = document.getElementById(targetScreenId);
+                const currentScreen = document.getElementById(currentScreenId);
+                
+                if (!targetScreen || targetScreenId === currentScreenId) return;
+
+                // Fix: Reset inline display styles that may have been left over
+                targetScreen.style.display = '';
+                currentScreen.style.display = 'flex'; // Keep visible while animating
+
+                // Handle Animations
+                currentScreen.classList.remove('active');
+                
+                if (!isBack) {
+                    currentScreen.classList.add('slide-out');
+                    targetScreen.classList.remove('slide-out', 'slide-in-reverse');
+                    
+                    // Force reflow
+                    void targetScreen.offsetWidth;
+                    targetScreen.classList.add('active');
+                    screenHistory.push(targetScreenId);
+                } else {
+                    currentScreen.classList.add('slide-in-reverse');
+                    targetScreen.classList.remove('slide-out', 'slide-in-reverse');
+                    
+                    void targetScreen.offsetWidth;
+                    targetScreen.classList.add('active');
+                    screenHistory.pop(); // Remove current
+                }
+
+                // Cleanup animation classes
+                setTimeout(() => {
+                    currentScreen.classList.remove('slide-out', 'slide-in-reverse');
+                    currentScreen.style.display = ''; // Let CSS handle 'display: none'
+                }, 300);
+
+                currentScreenId = targetScreenId;
+                
+                // Specific Screen Actions
+                if (targetScreenId === 'seat-selection-screen') resetSeatSelection();
+            }
+
+            // Bind Navigation Events
+            navigationButtons.forEach(button => {
+                button.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    // Prevent multiple clicks fast
+                    if(button.disabled) return;
+                    
+                    const targetScreenId = button.dataset.target;
+                    const isBackButton = button.classList.contains('back-btn');
+                    showScreen(targetScreenId, isBackButton);
+                });
+            });
+
+            // Password Toggle Logic
+            const togglePasswordButtons = document.querySelectorAll('.toggle-password');
+            togglePasswordButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    const passwordInput = button.previousElementSibling;
+                    if (passwordInput.type === 'password') {
+                        passwordInput.type = 'text';
+                        button.classList.remove('fa-eye-slash');
+                        button.classList.add('fa-eye');
+                    } else {
+                        passwordInput.type = 'password';
+                        button.classList.remove('fa-eye');
+                        button.classList.add('fa-eye-slash');
+                    }
+                });
+            });
+
+            // Swap Stations Logic on Home Screen
+            const swapBtn = document.getElementById('swap-stations');
+            if(swapBtn) {
+                swapBtn.addEventListener('click', () => {
+                    const fromCodeEl = document.getElementById('from-station-code');
+                    const fromNameEl = document.getElementById('from-station-name');
+                    const toCodeEl = document.getElementById('to-station-code');
+                    const toNameEl = document.getElementById('to-station-name');
+
+                    const tempCode = fromCodeEl.innerText;
+                    const tempName = fromNameEl.innerText;
+
+                    fromCodeEl.innerText = toCodeEl.innerText;
+                    fromNameEl.innerText = toNameEl.innerText;
+                    
+                    toCodeEl.innerText = tempCode;
+                    toNameEl.innerText = tempName;
+                });
+            }
+
+            // Seat Selection Logic
+            let selectedSeat = null;
+            const seatBasePrice = 1180;
+            const livePriceEl = document.getElementById('live-price');
+            const selectedSeatLabel = document.getElementById('selected-seat-label');
+            const proceedBtn = document.getElementById('proceed-payment-btn');
+            const finalSeatLabel = document.getElementById('final-seat-label');
+
+            function resetSeatSelection() {
+                document.querySelectorAll('.seat.selectable').forEach(s => s.classList.remove('selected'));
+                selectedSeat = null;
+                updateSeatUI();
+            }
+
+            document.querySelectorAll('.seat.selectable').forEach(seat => {
+                seat.addEventListener('click', function() {
+                    // Deselect previous
+                    document.querySelectorAll('.seat.selectable').forEach(s => s.classList.remove('selected'));
+                    
+                    // Select current
+                    this.classList.add('selected');
+                    selectedSeat = this.innerText;
+                    updateSeatUI();
+                });
+            });
+
+            function updateSeatUI() {
+                if (selectedSeat) {
+                    livePriceEl.innerText = `₹ ${seatBasePrice}`;
+                    selectedSeatLabel.innerText = selectedSeat;
+                    
+                    // Enable button and style it
+                    proceedBtn.disabled = false;
+                    proceedBtn.classList.remove('bg-slate-300', 'text-slate-500', 'cursor-not-allowed');
+                    proceedBtn.classList.add('bg-brand', 'text-white', 'hover:bg-brand-dark');
+                    
+                    // Update final ticket label
+                    if(finalSeatLabel) finalSeatLabel.innerText = selectedSeat;
+                } else {
+                    livePriceEl.innerText = `₹ 0`;
+                    selectedSeatLabel.innerText = 'None';
+                    
+                    // Disable button
+                    proceedBtn.disabled = true;
+                    proceedBtn.classList.add('bg-slate-300', 'text-slate-500', 'cursor-not-allowed');
+                    proceedBtn.classList.remove('bg-brand', 'text-white', 'hover:bg-brand-dark');
+                }
+            }
+
+            function updateUserDisplays(inputName) {
+                if (!inputName || inputName.trim() === '') return;
+                
+                // Format name: Capitalize first letter, remove anything after @ if it's an email
+                let displayName = inputName.split('@')[0].trim();
+                displayName = displayName.charAt(0).toUpperCase() + displayName.slice(1);
+                
+                const initial = displayName.charAt(0).toUpperCase();
+
+                // Update UI Elements
+                const homeEl = document.getElementById('home-username');
+                if(homeEl) homeEl.innerText = displayName;
+
+                const detailsEl = document.getElementById('details-username');
+                if(detailsEl) detailsEl.innerText = displayName;
+
+                const ticketEl = document.getElementById('ticket-username');
+                if(ticketEl) ticketEl.innerText = displayName;
+
+                const detailsInitial = document.getElementById('details-user-initial');
+                if(detailsInitial) detailsInitial.innerText = initial;
+
+                const ticketInitial = document.getElementById('ticket-user-initial');
+                if(ticketInitial) ticketInitial.innerText = initial;
+            }
+
+            // Hook up login button to read email/username
+            const loginBtn = document.querySelector('#login-screen button[data-target="home-screen"]');
+            if (loginBtn) {
+                loginBtn.addEventListener('click', () => {
+                    const loginVal = document.getElementById('login-input').value;
+                    updateUserDisplays(loginVal);
+                });
+            }
+
+            // Hook up register button to read Full Name
+            const registerBtn = document.querySelector('#register-screen button[data-target="home-screen"]');
+            if (registerBtn) {
+                registerBtn.addEventListener('click', () => {
+                    const regVal = document.getElementById('register-input').value;
+                    updateUserDisplays(regVal);
+                });
+            }
+
+            // Simulating payment button feedback
+            window.simulatePayment = function(btn) {
+                const originalText = btn.innerHTML;
+                btn.innerHTML = `<i class="fas fa-circle-notch fa-spin"></i> Processing...`;
+                btn.disabled = true;
+                
+                setTimeout(() => {
+                    btn.innerHTML = originalText;
+                    btn.disabled = false;
+                    showScreen('e-ticket-screen');
+                }, 1500);
+            };
+        });
+    </script>
+</body>
+</html>
